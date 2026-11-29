@@ -1,17 +1,18 @@
 
-
-
 cmake_minimum_required(VERSION 3.21)
 
-project("Auto Deco V2" VERSION 2.0.0)
+project(AutoDecoV2 VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Geode REQUIRED)
-
-add_library(${PROJECT_NAME} SHARED
-    src/main.cpp
+file(GLOB_RECURSE SOURCES
+    src/*.cpp
 )
 
+add_library(${PROJECT_NAME} SHARED ${SOURCES})
+
 setup_geode_mod(${PROJECT_NAME})
+
+
+
