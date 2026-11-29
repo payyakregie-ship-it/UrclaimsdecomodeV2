@@ -1,4 +1,5 @@
 
+
 {
   "geode": "5.11.2",
   "gd": {
@@ -6,7 +7,21 @@
   },
   "id": "urclaim222.auto-deco",
   "name": "Auto Deco",
-  "version": "v2.0.0",
+  "version": "v1.2.1",
   "developer": "urclaim222",
-  "description": "Scan and reuse decoration from Geometry Dash levels."
+  "description": "Scan, save and reuse decoration from Geometry Dash levels.",
+  "settings": {
+    "scan-mode": {
+      "name": "Scan Mode",
+      "description": "Choose your decoration scanning quality.",
+      "type": "string",
+      "default": "Fast",
+      "one-of": [
+        "Fast",
+        "Balanced",
+        "Minute but Good",
+        "ABSOLUTE"
+      ]
+    }
+  }
 }
