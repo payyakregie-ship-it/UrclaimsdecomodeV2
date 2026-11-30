@@ -1,3 +1,4 @@
+
 {
   "geode": "5.11.2",
   "gd": {
@@ -7,5 +8,5 @@
   "name": "Auto Deco",
   "version": "v2.0.0",
   "developer": "urclaim222",
-  "description": "Scan existing Geometry Dash levels, save decoration styles, and reuse them in your own levels."
+  "description": "Auto Deco V2 for Geometry Dash."
 }
