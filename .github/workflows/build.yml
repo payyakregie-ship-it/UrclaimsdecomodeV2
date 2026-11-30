@@ -1,17 +1,21 @@
 
 
+
 name: Build AUTO DECO V2
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Build Geode mod
         id: build
@@ -20,10 +24,10 @@ jobs:
           sdk: 5.11.2
           target: Android32
 
-      - name: Upload mod
+      - name: Upload Geode mod
         uses: actions/upload-artifact@v4
         with:
           name: AUTO-DECO-V2
-          path: ${{ steps.build.outputs.build-output }}/*.geode
+          path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error
           
