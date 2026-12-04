@@ -1,4 +1,3 @@
-
 {
   "geode": "5.11.2",
   "gd": {
@@ -6,7 +5,7 @@
   },
   "id": "urclaim222.auto-deco",
   "name": "Auto Deco",
-  "version": "v2.0.0",
+  "version": "v3.0.0",
   "developer": "urclaim222",
-  "description": "Auto Deco V2 for Geometry Dash."
+  "description": "Auto Deco V3 - decoration toolkit interface for Geometry Dash."
 }
