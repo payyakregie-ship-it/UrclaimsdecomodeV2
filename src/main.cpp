@@ -226,12 +226,27 @@ class $modify(AutoDecoV3, EditorUI) {
             return;
         }
 
-        // Geometry Dash parses and inserts the saved object strings into the destination editor.
-        // noUndo=false asks the editor to keep its normal undo history.
-        auto pasted = layer->createObjectsFromString(s_decorationData, false, false);
-        auto count = pasted ? pasted->count() : 0;
-        showMessage("PASTE FINISHED",
-            fmt::format("Requested {} decoration objects. The editor reports {} pasted objects. Check the destination level before saving.", s_decorationCount, count).c_str());
+        // Allow the full saved decoration set to be inserted even when it is
+        // larger than the editor's normal paste limit. Keep undo enabled.
+        auto pasted = layer->createObjectsFromString(s_decorationData, false, true);
+        if (!pasted) {
+            showMessage("PASTE FAILED", "Geometry Dash could not read the saved decoration data. Scan the source level again.");
+            return;
+        }
+
+        const auto actualCount = pasted->count();
+        if (actualCount == 0) {
+            showMessage("PASTE FAILED", "Geometry Dash created no objects. Check that the source level is still available and scan it again.");
+            return;
+        }
+
+        // Keep the inserted objects selected so the user can inspect and move
+        // the pasted decoration set using the normal editor controls.
+        auto ui = EditorUI::get();
+        if (ui) ui->selectObjects(pasted, true);
+
+        showMessage("PASTE COMPLETE",
+            fmt::format("Geometry Dash inserted {} objects from your {} saved decorations. Review the level, then save it.", actualCount, s_decorationCount).c_str());
     }
 
     void onClear(CCObject*) {
