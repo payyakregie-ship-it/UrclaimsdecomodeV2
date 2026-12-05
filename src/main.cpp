@@ -189,18 +189,29 @@ class $modify(AutoDecoV3, EditorUI) {
             return;
         }
 
+        // Use the editor's authoritative all-objects array. The internal
+        // object vector can omit entries while the editor is updating.
+        auto allObjects = layer->getAllObjects();
         auto objects = CCArray::create();
         std::unordered_set<GameObject*> seen;
         size_t scanned = 0;
         size_t decorations = 0;
         size_t colorTriggers = 0;
 
-        for (auto object : layer->m_objectVector) {
-            ++scanned;
+        if (!allObjects) {
+            if (showResult) showMessage("SCAN FAILED", "Geometry Dash did not provide the level object list.");
+            return;
+        }
+
+        scanned = allObjects->count();
+        for (unsigned int i = 0; i < allObjects->count(); ++i) {
+            auto object = static_cast<GameObject*>(allObjects->objectAtIndex(i));
             if (!object || !seen.insert(object).second) continue;
-            const bool isColorTrigger = object->m_objectID == 899;
+
+            const bool isColorTrigger = object->isColorTrigger();
             const bool isDecoration = object->m_isDecoration || object->m_isDecoration2;
             if (!isDecoration && !isColorTrigger) continue;
+
             objects->addObject(object);
             if (isDecoration) ++decorations;
             if (isColorTrigger) ++colorTriggers;
