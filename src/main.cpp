@@ -185,14 +185,21 @@ class $modify(AutoDecoV3, EditorUI) {
         std::unordered_set<GameObject*> seen;
         size_t scanned = 0;
         size_t decorations = 0;
+        size_t colorTriggers = 0;
 
         for (auto object : layer->m_objectVector) {
             ++scanned;
             if (!object || !seen.insert(object).second) continue;
-            if (!object->m_isDecoration && !object->m_isDecoration2) continue;
+            // Include standard color triggers as well as decoration objects.
+            // These triggers are needed when the copied decoration relies on
+            // level color channels to reproduce its appearance in the target level.
+            const bool isColorTrigger = object->m_objectID == 899;
+            const bool isDecoration = object->m_isDecoration || object->m_isDecoration2;
+            if (!isDecoration && !isColorTrigger) continue;
 
             objects->addObject(object);
-            ++decorations;
+            if (isDecoration) ++decorations;
+            if (isColorTrigger) ++colorTriggers;
         }
 
         // Never leave an older scan available after a failed or empty scan.
@@ -218,7 +225,7 @@ class $modify(AutoDecoV3, EditorUI) {
         s_decorationCount = decorations;
 
         showMessage("SCAN COMPLETE",
-            fmt::format("Scanned {} editor entries and saved {} unique decoration objects. Open the destination level and choose PASTE INTO THIS LEVEL.", scanned, decorations).c_str());
+            fmt::format("Scanned {} editor entries. Saved {} decoration objects and {} color triggers. Paste into the destination level to bring the color triggers with the deco.", scanned, decorations, colorTriggers).c_str());
     }
 
     void onPaste(CCObject*) {
