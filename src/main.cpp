@@ -78,6 +78,8 @@ class $modify(AutoDecoV3, EditorUI) {
 
     void openMenu(CCObject*) {
         if (this->getChildByTag(9001)) return;
+        // Auto-capture once; preserve the source scan when opening the destination.
+        if (s_decorationData.empty()) scanCurrentLevel(false);
         auto win = CCDirector::sharedDirector()->getWinSize();
         const float panelW = std::min(680.f, win.width - 36.f);
         const float panelH = std::min(340.f, win.height - 36.f);
@@ -173,18 +175,20 @@ class $modify(AutoDecoV3, EditorUI) {
         if (auto panel = this->getChildByTag(9001)) panel->removeFromParent();
     }
     void onScan(CCObject*) {
+        scanCurrentLevel(true);
+    }
+
+    void scanCurrentLevel(bool showResult) {
         auto layer = this->m_editorLayer;
         if (!layer) {
             s_decorationData = "";
             s_decorationCount = 0;
             s_colorTriggerCount = 0;
             s_totalCopyCount = 0;
-            showMessage("SCAN FAILED", "The level editor is not available.");
+            if (showResult) showMessage("SCAN FAILED", "The level editor is not available.");
             return;
         }
 
-        // Build a clean, de-duplicated list from the editor's live object vector.
-        // Geometry Dash marks decorative objects with one of these two flags.
         auto objects = CCArray::create();
         std::unordered_set<GameObject*> seen;
         size_t scanned = 0;
@@ -194,36 +198,29 @@ class $modify(AutoDecoV3, EditorUI) {
         for (auto object : layer->m_objectVector) {
             ++scanned;
             if (!object || !seen.insert(object).second) continue;
-            // Include standard color triggers as well as decoration objects.
-            // These triggers are needed when the copied decoration relies on
-            // level color channels to reproduce its appearance in the target level.
             const bool isColorTrigger = object->m_objectID == 899;
             const bool isDecoration = object->m_isDecoration || object->m_isDecoration2;
             if (!isDecoration && !isColorTrigger) continue;
-
             objects->addObject(object);
             if (isDecoration) ++decorations;
             if (isColorTrigger) ++colorTriggers;
         }
 
-        // Never leave an older scan available after a failed or empty scan.
         s_decorationData = "";
         s_decorationCount = 0;
         s_colorTriggerCount = 0;
         s_totalCopyCount = 0;
 
         if (objects->count() == 0) {
-            showMessage("NO COPYABLE OBJECTS",
+            if (showResult) showMessage("NO COPYABLE OBJECTS",
                 fmt::format("Checked {} editor entries. No decoration objects or standard color triggers were found.", scanned).c_str());
             return;
         }
 
-        // Use the game's native copy serializer to retain object properties,
-        // transforms, and color-channel references supported by GD's copy format.
         auto serialized = this->copyObjects(objects, true, true);
         if (serialized.empty()) {
-            showMessage("SCAN FAILED",
-                fmt::format("Found {} decoration objects, but Geometry Dash returned no copy data. Nothing was saved.", decorations).c_str());
+            if (showResult) showMessage("SCAN FAILED",
+                fmt::format("Found {} decorations and {} color triggers, but Geometry Dash returned no copy data.", decorations, colorTriggers).c_str());
             return;
         }
 
@@ -232,8 +229,8 @@ class $modify(AutoDecoV3, EditorUI) {
         s_colorTriggerCount = colorTriggers;
         s_totalCopyCount = objects->count();
 
-        showMessage("SCAN COMPLETE",
-            fmt::format("Checked {} editor entries. Saved {} total objects: {} decorations + {} color triggers.", scanned, s_totalCopyCount, decorations, colorTriggers).c_str());
+        if (showResult) showMessage("SCAN COMPLETE",
+            fmt::format("Checked {} editor entries. Saved {} objects: {} decorations + {} color triggers.", scanned, s_totalCopyCount, decorations, colorTriggers).c_str());
     }
 
     void onPaste(CCObject*) {
