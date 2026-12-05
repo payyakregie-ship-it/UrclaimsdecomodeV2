@@ -46,13 +46,8 @@ static CCNode* makeAutoDecoLogo(float scale) {
 }
 
 class $modify(AutoDecoV3, EditorUI) {
-    struct SavedTint {
-        GameObject* object;
-        cocos2d::ccColor3B color;
-    };
-    inline static std::vector<SavedTint> s_backup;
-    inline static LevelEditorLayer* s_backupLayer = nullptr;
-    inline static cocos2d::ccColor3B s_selectedColor = cocos2d::ccc3(235, 35, 55);
+    inline static gd::string s_decorationData = "";
+    inline static size_t s_decorationCount = 0;
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
@@ -128,13 +123,9 @@ class $modify(AutoDecoV3, EditorUI) {
         menu->setPosition({0, 0});
         panel->addChild(menu);
         const float leftX = panelW * 0.25f;
-        addButton(menu, "FAST - 4 SECONDS", leftX, panelH - 123, menu_selector(AutoDecoV3::onFast));
-        addButton(menu, "GOOD - 2 MINUTES", leftX, panelH - 153, menu_selector(AutoDecoV3::onGood));
-        addButton(menu, "BALANCED - 5 MIN", leftX, panelH - 183, menu_selector(AutoDecoV3::onBalanced));
-        addButton(menu, "ABSOLUTE - 15-20 MIN", leftX, panelH - 213, menu_selector(AutoDecoV3::onAbsolute));
-        addButton(menu, "SCAN CURRENT LEVEL", leftX, panelH - 254, menu_selector(AutoDecoV3::onScan));
-        addButton(menu, "PASTE DECO", leftX, panelH - 281, menu_selector(AutoDecoV3::onPaste));
-        addButton(menu, "RESTORE ORIGINAL", leftX, panelH - 310, menu_selector(AutoDecoV3::onRestore));
+        addButton(menu, "SCAN ALL DECO OBJECTS", leftX, panelH - 132, menu_selector(AutoDecoV3::onScan));
+        addButton(menu, "PASTE INTO THIS LEVEL", leftX, panelH - 174, menu_selector(AutoDecoV3::onPaste));
+        addButton(menu, "CLEAR COPY BUFFER", leftX, panelH - 216, menu_selector(AutoDecoV3::onClear));
 
         auto preview = CCLayerColor::create(ccc4(28, 8, 12, 255),
                                              panelW * 0.43f, panelH * 0.57f);
@@ -156,7 +147,7 @@ class $modify(AutoDecoV3, EditorUI) {
             topLine->setPosition({14.f + i * 29.f, groundY + 21.f});
             preview->addChild(topLine);
         }
-        auto previewNote = CCLabelBMFont::create("PREVIEW PLACEHOLDER", "bigFont.fnt");
+        auto previewNote = CCLabelBMFont::create("DECORATION COPY BUFFER", "bigFont.fnt");
         previewNote->setPosition({preview->getContentSize().width / 2, 15});
         previewNote->setScale(0.22f);
         previewNote->setColor(ccc3(220, 220, 220));
@@ -172,30 +163,41 @@ class $modify(AutoDecoV3, EditorUI) {
     void closeMenu(CCObject*) {
         if (auto panel = this->getChildByTag(9001)) panel->removeFromParent();
     }
-    void selectPreset(cocos2d::ccColor3B color, const char* name) {
-        s_selectedColor = color;
-        showMessage("PRESET SELECTED", name);
-    }
-    void onFast(CCObject*) { selectPreset(cocos2d::ccc3(255, 70, 70), "FAST / RED preset selected."); }
-    void onGood(CCObject*) { selectPreset(cocos2d::ccc3(70, 180, 255), "GOOD / BLUE preset selected."); }
-    void onBalanced(CCObject*) { selectPreset(cocos2d::ccc3(160, 80, 255), "BALANCED / PURPLE preset selected."); }
-    void onAbsolute(CCObject*) { selectPreset(cocos2d::ccc3(255, 190, 55), "ABSOLUTE / GOLD preset selected."); }
-
     void onScan(CCObject*) {
         auto layer = this->m_editorLayer;
         if (!layer) {
             showMessage("SCAN FAILED", "The level editor is not available.");
             return;
         }
-        s_backup.clear();
-        s_backupLayer = layer;
+
+        auto objects = CCArray::create();
+        size_t found = 0;
         for (auto object : layer->m_objectVector) {
             if (!object) continue;
-            s_backup.push_back({object, object->getColor()});
+            // These flags identify decoration objects; gameplay blocks and triggers are skipped.
+            if (!object->m_isDecoration && !object->m_isDecoration2) continue;
+            objects->addObject(object);
+            ++found;
         }
-        auto count = s_backup.size();
+
+        if (found == 0) {
+            s_decorationData = "";
+            s_decorationCount = 0;
+            showMessage("NO DECO FOUND", "No decoration objects were found in this level.");
+            return;
+        }
+
+        // Use Geometry Dash's own editor serializer so object properties and color data are preserved.
+        s_decorationData = this->copyObjects(objects, true, true);
+        s_decorationCount = found;
+        if (s_decorationData.empty()) {
+            s_decorationCount = 0;
+            showMessage("SCAN FAILED", "Geometry Dash could not serialize the decoration objects.");
+            return;
+        }
+
         showMessage("SCAN COMPLETE",
-            fmt::format("Scanned {} level objects. Original object colors are backed up for this editor session. Choose a preset, then press PASTE DECO.", count).c_str());
+            fmt::format("Copied {} decoration objects into Auto Deco's copy buffer. Open another level and press PASTE INTO THIS LEVEL.", found).c_str());
     }
 
     void onPaste(CCObject*) {
@@ -204,34 +206,23 @@ class $modify(AutoDecoV3, EditorUI) {
             showMessage("PASTE FAILED", "The level editor is not available.");
             return;
         }
-        if (s_backupLayer != layer || s_backup.empty()) {
-            showMessage("SCAN FIRST", "Press SCAN CURRENT LEVEL first. This creates a restore point before applying a preset.");
+        if (s_decorationData.empty() || s_decorationCount == 0) {
+            showMessage("SCAN FIRST", "Open the source level and press SCAN ALL DECO OBJECTS first.");
             return;
         }
-        size_t changed = 0;
-        for (auto const& saved : s_backup) {
-            if (!saved.object) continue;
-            saved.object->setObjectColor(s_selectedColor);
-            ++changed;
-        }
-        showMessage("PRESET APPLIED",
-            fmt::format("Applied the selected color style to {} objects. Press RESTORE ORIGINAL to return to the saved colors.", changed).c_str());
+
+        // Geometry Dash parses and inserts the saved object strings into the destination editor.
+        // noUndo=false asks the editor to keep its normal undo history.
+        auto pasted = layer->createObjectsFromString(s_decorationData, false, false);
+        auto count = pasted ? pasted->count() : 0;
+        showMessage("PASTE FINISHED",
+            fmt::format("Requested {} decoration objects. The editor reports {} pasted objects. Check the destination level before saving.", s_decorationCount, count).c_str());
     }
 
-    void onRestore(CCObject*) {
-        auto layer = this->m_editorLayer;
-        if (!layer || s_backupLayer != layer || s_backup.empty()) {
-            showMessage("NO RESTORE POINT", "Scan the current level first to create a restore point.");
-            return;
-        }
-        size_t restored = 0;
-        for (auto const& saved : s_backup) {
-            if (!saved.object) continue;
-            saved.object->setObjectColor(saved.color);
-            ++restored;
-        }
-        showMessage("RESTORED",
-            fmt::format("Restored the original colors of {} objects.", restored).c_str());
+    void onClear(CCObject*) {
+        s_decorationData = "";
+        s_decorationCount = 0;
+        showMessage("COPY BUFFER CLEARED", "The saved decoration copy has been cleared.");
     }
     void showMessage(const char* title, const char* message) {
         FLAlertLayer::create(title, message, "OK")->show();
