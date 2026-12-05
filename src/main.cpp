@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <vector>
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -45,6 +46,13 @@ static CCNode* makeAutoDecoLogo(float scale) {
 }
 
 class $modify(AutoDecoV3, EditorUI) {
+    struct SavedTint {
+        GameObject* object;
+        cocos2d::ccColor3B color;
+    };
+    inline static std::vector<SavedTint> s_backup;
+    inline static LevelEditorLayer* s_backupLayer = nullptr;
+    inline static cocos2d::ccColor3B s_selectedColor = cocos2d::ccc3(235, 35, 55);
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
@@ -125,7 +133,8 @@ class $modify(AutoDecoV3, EditorUI) {
         addButton(menu, "BALANCED - 5 MIN", leftX, panelH - 183, menu_selector(AutoDecoV3::onBalanced));
         addButton(menu, "ABSOLUTE - 15-20 MIN", leftX, panelH - 213, menu_selector(AutoDecoV3::onAbsolute));
         addButton(menu, "SCAN CURRENT LEVEL", leftX, panelH - 254, menu_selector(AutoDecoV3::onScan));
-        addButton(menu, "PASTE DECO", leftX, panelH - 291, menu_selector(AutoDecoV3::onPaste));
+        addButton(menu, "PASTE DECO", leftX, panelH - 281, menu_selector(AutoDecoV3::onPaste));
+        addButton(menu, "RESTORE ORIGINAL", leftX, panelH - 310, menu_selector(AutoDecoV3::onRestore));
 
         auto preview = CCLayerColor::create(ccc4(28, 8, 12, 255),
                                              panelW * 0.43f, panelH * 0.57f);
@@ -163,12 +172,67 @@ class $modify(AutoDecoV3, EditorUI) {
     void closeMenu(CCObject*) {
         if (auto panel = this->getChildByTag(9001)) panel->removeFromParent();
     }
-    void onFast(CCObject*) { showMessage("FAST MODE", "Fast scan preset selected."); }
-    void onGood(CCObject*) { showMessage("GOOD MODE", "Good scan preset selected."); }
-    void onBalanced(CCObject*) { showMessage("BALANCED MODE", "Balanced scan preset selected."); }
-    void onAbsolute(CCObject*) { showMessage("ABSOLUTE MODE", "Long scan preset selected. The scan engine is not implemented yet."); }
-    void onScan(CCObject*) { showMessage("SCAN ENGINE", "The scan interface is ready, but automatic level scanning and decoration rendering are not implemented yet."); }
-    void onPaste(CCObject*) { showMessage("PASTE DECO", "No saved decoration data is available yet. Scan, save, and paste support are still under development."); }
+    void selectPreset(cocos2d::ccColor3B color, const char* name) {
+        s_selectedColor = color;
+        showMessage("PRESET SELECTED", name);
+    }
+    void onFast(CCObject*) { selectPreset(cocos2d::ccc3(255, 70, 70), "FAST / RED preset selected."); }
+    void onGood(CCObject*) { selectPreset(cocos2d::ccc3(70, 180, 255), "GOOD / BLUE preset selected."); }
+    void onBalanced(CCObject*) { selectPreset(cocos2d::ccc3(160, 80, 255), "BALANCED / PURPLE preset selected."); }
+    void onAbsolute(CCObject*) { selectPreset(cocos2d::ccc3(255, 190, 55), "ABSOLUTE / GOLD preset selected."); }
+
+    void onScan(CCObject*) {
+        auto layer = this->m_editorLayer;
+        if (!layer) {
+            showMessage("SCAN FAILED", "The level editor is not available.");
+            return;
+        }
+        s_backup.clear();
+        s_backupLayer = layer;
+        for (auto object : layer->m_objectVector) {
+            if (!object) continue;
+            s_backup.push_back({object, object->getColor()});
+        }
+        auto count = s_backup.size();
+        showMessage("SCAN COMPLETE",
+            fmt::format("Scanned {} level objects. Original object colors are backed up for this editor session. Choose a preset, then press PASTE DECO.", count).c_str());
+    }
+
+    void onPaste(CCObject*) {
+        auto layer = this->m_editorLayer;
+        if (!layer) {
+            showMessage("PASTE FAILED", "The level editor is not available.");
+            return;
+        }
+        if (s_backupLayer != layer || s_backup.empty()) {
+            showMessage("SCAN FIRST", "Press SCAN CURRENT LEVEL first. This creates a restore point before applying a preset.");
+            return;
+        }
+        size_t changed = 0;
+        for (auto const& saved : s_backup) {
+            if (!saved.object) continue;
+            saved.object->setObjectColor(s_selectedColor);
+            ++changed;
+        }
+        showMessage("PRESET APPLIED",
+            fmt::format("Applied the selected color style to {} objects. Press RESTORE ORIGINAL to return to the saved colors.", changed).c_str());
+    }
+
+    void onRestore(CCObject*) {
+        auto layer = this->m_editorLayer;
+        if (!layer || s_backupLayer != layer || s_backup.empty()) {
+            showMessage("NO RESTORE POINT", "Scan the current level first to create a restore point.");
+            return;
+        }
+        size_t restored = 0;
+        for (auto const& saved : s_backup) {
+            if (!saved.object) continue;
+            saved.object->setObjectColor(saved.color);
+            ++restored;
+        }
+        showMessage("RESTORED",
+            fmt::format("Restored the original colors of {} objects.", restored).c_str());
+    }
     void showMessage(const char* title, const char* message) {
         FLAlertLayer::create(title, message, "OK")->show();
     }
