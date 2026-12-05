@@ -49,6 +49,8 @@ static CCNode* makeAutoDecoLogo(float scale) {
 class $modify(AutoDecoV3, EditorUI) {
     inline static gd::string s_decorationData = "";
     inline static size_t s_decorationCount = 0;
+    inline static size_t s_colorTriggerCount = 0;
+    inline static size_t s_totalCopyCount = 0;
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
@@ -175,6 +177,8 @@ class $modify(AutoDecoV3, EditorUI) {
         if (!layer) {
             s_decorationData = "";
             s_decorationCount = 0;
+            s_colorTriggerCount = 0;
+            s_totalCopyCount = 0;
             showMessage("SCAN FAILED", "The level editor is not available.");
             return;
         }
@@ -205,10 +209,12 @@ class $modify(AutoDecoV3, EditorUI) {
         // Never leave an older scan available after a failed or empty scan.
         s_decorationData = "";
         s_decorationCount = 0;
+        s_colorTriggerCount = 0;
+        s_totalCopyCount = 0;
 
-        if (decorations == 0) {
-            showMessage("NO DECO FOUND",
-                fmt::format("Checked {} editor entries. No objects marked as decoration were found.", scanned).c_str());
+        if (objects->count() == 0) {
+            showMessage("NO COPYABLE OBJECTS",
+                fmt::format("Checked {} editor entries. No decoration objects or standard color triggers were found.", scanned).c_str());
             return;
         }
 
@@ -223,9 +229,11 @@ class $modify(AutoDecoV3, EditorUI) {
 
         s_decorationData = serialized;
         s_decorationCount = decorations;
+        s_colorTriggerCount = colorTriggers;
+        s_totalCopyCount = objects->count();
 
         showMessage("SCAN COMPLETE",
-            fmt::format("Scanned {} editor entries. Saved {} decoration objects and {} color triggers. Paste into the destination level to bring the color triggers with the deco.", scanned, decorations, colorTriggers).c_str());
+            fmt::format("Checked {} editor entries. Saved {} total objects: {} decorations + {} color triggers.", scanned, s_totalCopyCount, decorations, colorTriggers).c_str());
     }
 
     void onPaste(CCObject*) {
@@ -234,7 +242,7 @@ class $modify(AutoDecoV3, EditorUI) {
             showMessage("PASTE FAILED", "The level editor is not available.");
             return;
         }
-        if (s_decorationData.empty() || s_decorationCount == 0) {
+        if (s_decorationData.empty() || s_totalCopyCount == 0) {
             showMessage("SCAN FIRST", "Open the source level and press SCAN ALL DECO OBJECTS first.");
             return;
         }
@@ -259,12 +267,14 @@ class $modify(AutoDecoV3, EditorUI) {
         if (ui) ui->selectObjects(pasted, true);
 
         showMessage("PASTE COMPLETE",
-            fmt::format("Geometry Dash inserted {} objects from your {} saved decorations. Review the level, then save it.", actualCount, s_decorationCount).c_str());
+            fmt::format("Inserted {} objects (scan contained {} decorations and {} color triggers). Review the level, then save it.", actualCount, s_decorationCount, s_colorTriggerCount).c_str());
     }
 
     void onClear(CCObject*) {
         s_decorationData = "";
         s_decorationCount = 0;
+        s_colorTriggerCount = 0;
+        s_totalCopyCount = 0;
         showMessage("COPY BUFFER CLEARED", "The saved decoration copy has been cleared.");
     }
     void showMessage(const char* title, const char* message) {
