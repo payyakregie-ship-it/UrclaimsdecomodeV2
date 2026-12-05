@@ -64,6 +64,40 @@ class $modify(AutoDecoV3, EditorUI) {
         buttonMenu->addChild(iconButton);
         iconButton->setPosition({win.width - 42, win.height / 2});
         this->addChild(buttonMenu, 100);
+
+        // Drag the floating tab anywhere on the editor screen. A tap still opens the menu.
+        auto dragState = std::make_shared<bool>(false);
+        auto movedState = std::make_shared<bool>(false);
+        auto touchOffset = std::make_shared<CCPoint>(CCPointZero);
+        auto dragListener = CCEventListenerTouchOneByOne::create();
+        dragListener->setSwallowsTouches(true);
+        dragListener->onTouchBegan = [buttonMenu, iconButton, dragState, movedState, touchOffset](CCTouch* touch, CCEvent*) {
+            auto p = buttonMenu->convertToNodeSpace(touch->getLocation());
+            if (!iconButton->getBoundingBox().containsPoint(p)) return false;
+            *dragState = true;
+            *movedState = false;
+            *touchOffset = ccpSub(iconButton->getPosition(), p);
+            return true;
+        };
+        dragListener->onTouchMoved = [buttonMenu, iconButton, dragState, movedState, touchOffset, win](CCTouch* touch, CCEvent*) {
+            if (!*dragState) return;
+            auto p = buttonMenu->convertToNodeSpace(touch->getLocation());
+            auto next = ccpAdd(p, *touchOffset);
+            auto halfW = iconButton->getContentSize().width * iconButton->getScale() * 0.5f;
+            auto halfH = iconButton->getContentSize().height * iconButton->getScale() * 0.5f;
+            next.x = std::max(halfW, std::min(win.width - halfW, next.x));
+            next.y = std::max(halfH, std::min(win.height - halfH, next.y));
+            if (ccpDistance(next, iconButton->getPosition()) > 2.f) *movedState = true;
+            iconButton->setPosition(next);
+        };
+        dragListener->onTouchEnded = [this, dragState, movedState](CCTouch*, CCEvent*) {
+            if (*dragState && !*movedState) this->openMenu(nullptr);
+            *dragState = false;
+        };
+        dragListener->onTouchCancelled = [dragState](CCTouch*, CCEvent*) {
+            *dragState = false;
+        };
+        CCDirector::sharedDirector()->getEventDispatcher()->addEventListenerWithFixedPriority(dragListener, -128);
         return true;
     }
 
@@ -198,23 +232,38 @@ class $modify(AutoDecoV3, EditorUI) {
         size_t decorations = 0;
         size_t colorTriggers = 0;
 
-        if (!allObjects) {
-            if (showResult) showMessage("SCAN FAILED", "Geometry Dash did not provide the level object list.");
-            return;
+        // Primary source: the editor's complete object array. Fallback to the
+        // live editor vector if the array is unavailable or temporarily empty.
+        if (allObjects) {
+            scanned = allObjects->count();
+            for (unsigned int i = 0; i < allObjects->count(); ++i) {
+                auto object = static_cast<GameObject*>(allObjects->objectAtIndex(i));
+                if (!object || !seen.insert(object).second) continue;
+                const bool isColorTrigger = object->isColorTrigger();
+                const bool isDecoration = object->m_isDecoration || object->m_isDecoration2;
+                if (!isDecoration && !isColorTrigger) continue;
+                objects->addObject(object);
+                if (isDecoration) ++decorations;
+                if (isColorTrigger) ++colorTriggers;
+            }
         }
 
-        scanned = allObjects->count();
-        for (unsigned int i = 0; i < allObjects->count(); ++i) {
-            auto object = static_cast<GameObject*>(allObjects->objectAtIndex(i));
-            if (!object || !seen.insert(object).second) continue;
+        if (objects->count() == 0) {
+            for (auto object : layer->m_objectVector) {
+                if (!object || !seen.insert(object).second) continue;
+                ++scanned;
+                const bool isColorTrigger = object->isColorTrigger();
+                const bool isDecoration = object->m_isDecoration || object->m_isDecoration2;
+                if (!isDecoration && !isColorTrigger) continue;
+                objects->addObject(object);
+                if (isDecoration) ++decorations;
+                if (isColorTrigger) ++colorTriggers;
+            }
+        }
 
-            const bool isColorTrigger = object->isColorTrigger();
-            const bool isDecoration = object->m_isDecoration || object->m_isDecoration2;
-            if (!isDecoration && !isColorTrigger) continue;
-
-            objects->addObject(object);
-            if (isDecoration) ++decorations;
-            if (isColorTrigger) ++colorTriggers;
+        if (scanned == 0) {
+            if (showResult) showMessage("SCAN FAILED", "The editor returned no level objects. Open a level in the editor and try again.");
+            return;
         }
 
         s_decorationData = "";
