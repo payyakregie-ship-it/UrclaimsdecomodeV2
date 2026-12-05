@@ -4,6 +4,46 @@
 using namespace geode::prelude;
 using namespace cocos2d;
 
+static CCNode* makeAutoDecoLogo(float scale) {
+    auto root = CCNode::create();
+    root->setContentSize({100, 100});
+    root->setScale(scale);
+
+    auto outer = CCLayerColor::create(ccc4(235, 20, 35, 255), 100, 100);
+    outer->setPosition({0, 0});
+    root->addChild(outer);
+
+    auto inner = CCLayerColor::create(ccc4(8, 8, 8, 255), 90, 90);
+    inner->setPosition({5, 5});
+    root->addChild(inner);
+
+    auto ring = CCLayerColor::create(ccc4(255, 35, 48, 255), 82, 3);
+    ring->setPosition({9, 9});
+    root->addChild(ring);
+    auto ringTop = CCLayerColor::create(ccc4(255, 35, 48, 255), 82, 3);
+    ringTop->setPosition({9, 88});
+    root->addChild(ringTop);
+
+    auto face = CCLabelBMFont::create("><", "bigFont.fnt");
+    face->setPosition({50, 66});
+    face->setScale(0.8f);
+    face->setColor(ccc3(255, 255, 255));
+    root->addChild(face);
+
+    auto name = CCLabelBMFont::create("AUTO DECO", "bigFont.fnt");
+    name->setPosition({50, 43});
+    name->setScale(0.38f);
+    name->setColor(ccc3(255, 255, 255));
+    root->addChild(name);
+
+    auto version = CCLabelBMFont::create("V3", "bigFont.fnt");
+    version->setPosition({50, 20});
+    version->setScale(0.65f);
+    version->setColor(ccc3(255, 35, 45));
+    root->addChild(version);
+    return root;
+}
+
 class $modify(AutoDecoV3, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
@@ -11,25 +51,12 @@ class $modify(AutoDecoV3, EditorUI) {
         auto win = CCDirector::sharedDirector()->getWinSize();
         auto buttonMenu = CCMenu::create();
         buttonMenu->setPosition({0, 0});
-
-        auto logoPath = (Mod::get()->getResourcesDir() / "logo.png").string();
-        auto logo = CCSprite::create(logoPath.c_str());
-        CCMenuItem* iconButton = nullptr;
-        if (logo) {
-            logo->setScale(0.105f);
-            iconButton = CCMenuItemSpriteExtra::create(
-                logo, this, menu_selector(AutoDecoV3::openMenu)
-            );
-        } else {
-            auto fallback = CCLabelBMFont::create("AD", "bigFont.fnt");
-            fallback->setScale(0.65f);
-            iconButton = CCMenuItemLabel::create(
-                fallback, this, menu_selector(AutoDecoV3::openMenu)
-            );
-        }
-
+        auto logo = makeAutoDecoLogo(0.62f);
+        auto iconButton = CCMenuItemSpriteExtra::create(
+            logo, this, menu_selector(AutoDecoV3::openMenu)
+        );
         buttonMenu->addChild(iconButton);
-        iconButton->setPosition({win.width - 38, win.height / 2});
+        iconButton->setPosition({win.width - 42, win.height / 2});
         this->addChild(buttonMenu, 100);
         return true;
     }
@@ -45,7 +72,6 @@ class $modify(AutoDecoV3, EditorUI) {
 
     void openMenu(CCObject*) {
         if (this->getChildByTag(9001)) return;
-
         auto win = CCDirector::sharedDirector()->getWinSize();
         const float panelW = std::min(680.f, win.width - 36.f);
         const float panelH = std::min(340.f, win.height - 36.f);
@@ -58,22 +84,18 @@ class $modify(AutoDecoV3, EditorUI) {
         border->setPosition({0, panelH - 3});
         panel->addChild(border);
 
-        auto logoPath = (Mod::get()->getResourcesDir() / "logo.png").string();
-        auto logo = CCSprite::create(logoPath.c_str());
-        if (logo) {
-            logo->setPosition({42, panelH - 42});
-            logo->setScale(0.105f);
-            panel->addChild(logo);
-        }
+        auto logo = makeAutoDecoLogo(0.48f);
+        logo->setPosition({48, panelH - 52});
+        panel->addChild(logo);
 
         auto title = CCLabelBMFont::create("AUTO DECO V3", "bigFont.fnt");
-        title->setPosition({panelW / 2, panelH - 34});
+        title->setPosition({panelW / 2 + 20, panelH - 34});
         title->setScale(0.58f);
         title->setColor(ccc3(255, 45, 55));
         panel->addChild(title);
 
         auto subtitle = CCLabelBMFont::create("BY URCLAIM222", "bigFont.fnt");
-        subtitle->setPosition({panelW / 2, panelH - 57});
+        subtitle->setPosition({panelW / 2 + 20, panelH - 57});
         subtitle->setScale(0.28f);
         panel->addChild(subtitle);
 
@@ -88,7 +110,6 @@ class $modify(AutoDecoV3, EditorUI) {
         close->setPosition({panelW - 22, panelH - 22});
         closeMenu->addChild(close);
 
-        // Left column: scan presets and actions.
         auto scanTitle = CCLabelBMFont::create("SCAN DECO", "bigFont.fnt");
         scanTitle->setPosition({panelW * 0.25f, panelH - 91});
         scanTitle->setScale(0.38f);
@@ -98,7 +119,6 @@ class $modify(AutoDecoV3, EditorUI) {
         auto menu = CCMenu::create();
         menu->setPosition({0, 0});
         panel->addChild(menu);
-
         const float leftX = panelW * 0.25f;
         addButton(menu, "FAST - 4 SECONDS", leftX, panelH - 123, menu_selector(AutoDecoV3::onFast));
         addButton(menu, "GOOD - 2 MINUTES", leftX, panelH - 153, menu_selector(AutoDecoV3::onGood));
@@ -107,13 +127,10 @@ class $modify(AutoDecoV3, EditorUI) {
         addButton(menu, "SCAN CURRENT LEVEL", leftX, panelH - 254, menu_selector(AutoDecoV3::onScan));
         addButton(menu, "PASTE DECO", leftX, panelH - 291, menu_selector(AutoDecoV3::onPaste));
 
-        // Right column: level decoration preview area.
-        const float previewX = panelW * 0.73f;
         auto preview = CCLayerColor::create(ccc4(28, 8, 12, 255),
                                              panelW * 0.43f, panelH * 0.57f);
         preview->setPosition({panelW * 0.515f, panelH * 0.22f});
         panel->addChild(preview);
-
         auto previewTitle = CCLabelBMFont::create("LEVEL PREVIEW", "bigFont.fnt");
         previewTitle->setPosition({preview->getContentSize().width / 2,
                                    preview->getContentSize().height - 18});
@@ -121,8 +138,6 @@ class $modify(AutoDecoV3, EditorUI) {
         previewTitle->setColor(ccc3(255, 55, 55));
         preview->addChild(previewTitle);
 
-        // Decorative sample blocks make the preview area visible. This is a
-        // placeholder until the level scanning and decoration renderer exist.
         const float groundY = 34.f;
         for (int i = 0; i < 7; ++i) {
             auto block = CCLayerColor::create(ccc4(115, 15 + i * 2, 25, 255), 24, 24);
@@ -138,12 +153,9 @@ class $modify(AutoDecoV3, EditorUI) {
         previewNote->setColor(ccc3(220, 220, 220));
         preview->addChild(previewNote);
 
-        auto footer = CCLabelBMFont::create(
-            "LEVEL PREVIEW WILL UPDATE WHEN SCAN / DECO ENGINE IS READY",
-            "bigFont.fnt"
-        );
+        auto footer = CCLabelBMFont::create("AUTO DECO V3  |  BY URCLAIM222", "bigFont.fnt");
         footer->setPosition({panelW / 2, 12});
-        footer->setScale(0.19f);
+        footer->setScale(0.22f);
         footer->setColor(ccc3(190, 190, 190));
         panel->addChild(footer);
     }
@@ -151,19 +163,12 @@ class $modify(AutoDecoV3, EditorUI) {
     void closeMenu(CCObject*) {
         if (auto panel = this->getChildByTag(9001)) panel->removeFromParent();
     }
-
     void onFast(CCObject*) { showMessage("FAST MODE", "Fast scan preset selected."); }
     void onGood(CCObject*) { showMessage("GOOD MODE", "Good scan preset selected."); }
     void onBalanced(CCObject*) { showMessage("BALANCED MODE", "Balanced scan preset selected."); }
-    void onAbsolute(CCObject*) {
-        showMessage("ABSOLUTE MODE", "Long scan preset selected. The scan engine is not implemented yet.");
-    }
-    void onScan(CCObject*) {
-        showMessage("SCAN ENGINE", "The scan interface is ready, but automatic level scanning and decoration rendering are not implemented yet.");
-    }
-    void onPaste(CCObject*) {
-        showMessage("PASTE DECO", "No saved decoration data is available yet. Scan, save, and paste support are still under development.");
-    }
+    void onAbsolute(CCObject*) { showMessage("ABSOLUTE MODE", "Long scan preset selected. The scan engine is not implemented yet."); }
+    void onScan(CCObject*) { showMessage("SCAN ENGINE", "The scan interface is ready, but automatic level scanning and decoration rendering are not implemented yet."); }
+    void onPaste(CCObject*) { showMessage("PASTE DECO", "No saved decoration data is available yet. Scan, save, and paste support are still under development."); }
     void showMessage(const char* title, const char* message) {
         FLAlertLayer::create(title, message, "OK")->show();
     }
