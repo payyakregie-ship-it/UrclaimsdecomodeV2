@@ -65,6 +65,12 @@ class $modify(AutoDecoV3, EditorUI) {
         iconButton->setPosition({win.width - 42, win.height / 2});
         this->addChild(buttonMenu, 100);
 
+        // Automatically scan the first editor level as soon as the editor UI is ready.
+        // Keep an existing source-level buffer intact when the player opens the destination level.
+        if (s_decorationData.empty()) {
+            scanCurrentLevel(false);
+        }
+
         // Use the native menu-item touch handling supported by the Android Geode SDK.
         return true;
     }
