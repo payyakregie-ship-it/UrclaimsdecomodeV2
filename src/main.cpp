@@ -154,6 +154,12 @@ class $modify(AutoDecoV3, EditorUI) {
         previewNote->setColor(ccc3(220, 220, 220));
         preview->addChild(previewNote);
 
+        auto creators = CCLabelBMFont::create("CREATORS: CREATE ROWAN + CREATE REGIE", "bigFont.fnt");
+        creators->setPosition({panelW / 2, 31});
+        creators->setScale(0.22f);
+        creators->setColor(ccc3(255, 75, 85));
+        panel->addChild(creators);
+
         auto footer = CCLabelBMFont::create("AUTO DECO V3  |  BY URCLAIM222", "bigFont.fnt");
         footer->setPosition({panelW / 2, 12});
         footer->setScale(0.22f);
