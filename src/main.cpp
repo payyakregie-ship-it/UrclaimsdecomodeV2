@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <vector>
+#include <unordered_set>
 
 using namespace geode::prelude;
 using namespace cocos2d;
@@ -166,38 +167,52 @@ class $modify(AutoDecoV3, EditorUI) {
     void onScan(CCObject*) {
         auto layer = this->m_editorLayer;
         if (!layer) {
+            s_decorationData = "";
+            s_decorationCount = 0;
             showMessage("SCAN FAILED", "The level editor is not available.");
             return;
         }
 
+        // Build a clean, de-duplicated list from the editor's live object vector.
+        // Geometry Dash marks decorative objects with one of these two flags.
         auto objects = CCArray::create();
-        size_t found = 0;
+        std::unordered_set<GameObject*> seen;
+        size_t scanned = 0;
+        size_t decorations = 0;
+
         for (auto object : layer->m_objectVector) {
-            if (!object) continue;
-            // These flags identify decoration objects; gameplay blocks and triggers are skipped.
+            ++scanned;
+            if (!object || !seen.insert(object).second) continue;
             if (!object->m_isDecoration && !object->m_isDecoration2) continue;
+
             objects->addObject(object);
-            ++found;
+            ++decorations;
         }
 
-        if (found == 0) {
-            s_decorationData = "";
-            s_decorationCount = 0;
-            showMessage("NO DECO FOUND", "No decoration objects were found in this level.");
+        // Never leave an older scan available after a failed or empty scan.
+        s_decorationData = "";
+        s_decorationCount = 0;
+
+        if (decorations == 0) {
+            showMessage("NO DECO FOUND",
+                fmt::format("Checked {} editor entries. No objects marked as decoration were found.", scanned).c_str());
             return;
         }
 
-        // Use Geometry Dash's own editor serializer so object properties and color data are preserved.
-        s_decorationData = this->copyObjects(objects, true, true);
-        s_decorationCount = found;
-        if (s_decorationData.empty()) {
-            s_decorationCount = 0;
-            showMessage("SCAN FAILED", "Geometry Dash could not serialize the decoration objects.");
+        // Use the game's native copy serializer to retain object properties,
+        // transforms, and color-channel references supported by GD's copy format.
+        auto serialized = this->copyObjects(objects, true, true);
+        if (serialized.empty()) {
+            showMessage("SCAN FAILED",
+                fmt::format("Found {} decoration objects, but Geometry Dash returned no copy data. Nothing was saved.", decorations).c_str());
             return;
         }
+
+        s_decorationData = serialized;
+        s_decorationCount = decorations;
 
         showMessage("SCAN COMPLETE",
-            fmt::format("Copied {} decoration objects into Auto Deco's copy buffer. Open another level and press PASTE INTO THIS LEVEL.", found).c_str());
+            fmt::format("Scanned {} editor entries and saved {} unique decoration objects. Open the destination level and choose PASTE INTO THIS LEVEL.", scanned, decorations).c_str());
     }
 
     void onPaste(CCObject*) {
