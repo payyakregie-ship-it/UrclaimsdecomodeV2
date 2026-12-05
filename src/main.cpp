@@ -65,39 +65,7 @@ class $modify(AutoDecoV3, EditorUI) {
         iconButton->setPosition({win.width - 42, win.height / 2});
         this->addChild(buttonMenu, 100);
 
-        // Drag the floating tab anywhere on the editor screen. A tap still opens the menu.
-        auto dragState = std::make_shared<bool>(false);
-        auto movedState = std::make_shared<bool>(false);
-        auto touchOffset = std::make_shared<CCPoint>(CCPointZero);
-        auto dragListener = CCEventListenerTouchOneByOne::create();
-        dragListener->setSwallowsTouches(true);
-        dragListener->onTouchBegan = [buttonMenu, iconButton, dragState, movedState, touchOffset](CCTouch* touch, CCEvent*) {
-            auto p = buttonMenu->convertToNodeSpace(touch->getLocation());
-            if (!iconButton->getBoundingBox().containsPoint(p)) return false;
-            *dragState = true;
-            *movedState = false;
-            *touchOffset = ccpSub(iconButton->getPosition(), p);
-            return true;
-        };
-        dragListener->onTouchMoved = [buttonMenu, iconButton, dragState, movedState, touchOffset, win](CCTouch* touch, CCEvent*) {
-            if (!*dragState) return;
-            auto p = buttonMenu->convertToNodeSpace(touch->getLocation());
-            auto next = ccpAdd(p, *touchOffset);
-            auto halfW = iconButton->getContentSize().width * iconButton->getScale() * 0.5f;
-            auto halfH = iconButton->getContentSize().height * iconButton->getScale() * 0.5f;
-            next.x = std::max(halfW, std::min(win.width - halfW, next.x));
-            next.y = std::max(halfH, std::min(win.height - halfH, next.y));
-            if (ccpDistance(next, iconButton->getPosition()) > 2.f) *movedState = true;
-            iconButton->setPosition(next);
-        };
-        dragListener->onTouchEnded = [this, dragState, movedState](CCTouch*, CCEvent*) {
-            if (*dragState && !*movedState) this->openMenu(nullptr);
-            *dragState = false;
-        };
-        dragListener->onTouchCancelled = [dragState](CCTouch*, CCEvent*) {
-            *dragState = false;
-        };
-        CCDirector::sharedDirector()->getEventDispatcher()->addEventListenerWithFixedPriority(dragListener, -128);
+        // Use the native menu-item touch handling supported by the Android Geode SDK.
         return true;
     }
 
