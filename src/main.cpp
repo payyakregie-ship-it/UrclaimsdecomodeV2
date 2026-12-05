@@ -163,7 +163,7 @@ class $modify(AutoDecoV3, EditorUI) {
         panel->addChild(menu);
         const float leftX = panelW * 0.25f;
         addButton(menu, "SCAN ALL DECO OBJECTS", leftX, panelH - 132, menu_selector(AutoDecoV3::onScan));
-        addButton(menu, "PASTE INTO THIS LEVEL", leftX, panelH - 174, menu_selector(AutoDecoV3::onPaste));
+        addButton(menu, "PASTE DECO NOW", leftX, panelH - 174, menu_selector(AutoDecoV3::onPaste));
         addButton(menu, "CLEAR COPY BUFFER", leftX, panelH - 216, menu_selector(AutoDecoV3::onClear));
 
         auto preview = CCLayerColor::create(ccc4(28, 8, 12, 255),
@@ -304,27 +304,43 @@ class $modify(AutoDecoV3, EditorUI) {
             return;
         }
 
-        // Allow the full saved decoration set to be inserted even when it is
-        // larger than the editor's normal paste limit. Keep undo enabled.
-        auto pasted = layer->createObjectsFromString(s_decorationData, false, true);
-        if (!pasted) {
-            showMessage("PASTE FAILED", "Geometry Dash could not read the saved decoration data. Scan the source level again.");
-            return;
+        // Snapshot the destination before inserting so we can reliably find
+        // newly-created objects even if GD returns an empty result array.
+        std::unordered_set<GameObject*> before;
+        for (auto object : layer->m_objectVector) {
+            if (object) before.insert(object);
+        }
+
+        // Use Geometry Dash's native level-string parser. noUndo=false keeps
+        // the operation undoable; noLimit=true avoids the normal paste cap.
+        auto returnedObjects = layer->createObjectsFromString(s_decorationData, false, true);
+
+        auto pasted = CCArray::create();
+        std::unordered_set<GameObject*> added;
+        if (returnedObjects) {
+            for (unsigned int i = 0; i < returnedObjects->count(); ++i) {
+                auto object = static_cast<GameObject*>(returnedObjects->objectAtIndex(i));
+                if (object && added.insert(object).second) pasted->addObject(object);
+            }
+        }
+        for (auto object : layer->m_objectVector) {
+            if (object && !before.count(object) && added.insert(object).second) {
+                pasted->addObject(object);
+            }
         }
 
         const auto actualCount = pasted->count();
         if (actualCount == 0) {
-            showMessage("PASTE FAILED", "Geometry Dash created no objects. Check that the source level is still available and scan it again.");
+            showMessage("PASTE FAILED", "Geometry Dash did not add any objects. Make sure you scanned a source level first, then open the destination level and try again.");
             return;
         }
 
-        // Keep the inserted objects selected so the user can inspect and move
-        // the pasted decoration set using the normal editor controls.
-        auto ui = EditorUI::get();
-        if (ui) ui->selectObjects(pasted, true);
+        // Select every newly inserted object so the user can immediately
+        // inspect the pasted decoration set with the normal editor tools.
+        if (auto ui = EditorUI::get()) ui->selectObjects(pasted, true);
 
         showMessage("PASTE COMPLETE",
-            fmt::format("Inserted {} objects (scan contained {} decorations and {} color triggers). Review the level, then save it.", actualCount, s_decorationCount, s_colorTriggerCount).c_str());
+            fmt::format("Pasted {} objects: {} decorations + {} color triggers. Save the destination level when you are happy with it.", actualCount, s_decorationCount, s_colorTriggerCount).c_str());
     }
 
     void onClear(CCObject*) {
